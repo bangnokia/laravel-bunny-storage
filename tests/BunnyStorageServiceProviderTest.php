@@ -141,6 +141,36 @@ class BunnyStorageServiceProviderTest extends TestCase
         $this->app['filesystem']->disk('bunny');
     }
 
+    public function test_it_signs_temporary_urls_against_the_root_scoped_path(): void
+    {
+        config([
+            'filesystems.disks.bunny.pull_zone' => 'https://cdn.example.com',
+            'filesystems.disks.bunny.root' => '/media/',
+        ]);
+
+        $disk = $this->app['filesystem']->disk('bunny');
+
+        // token = base64url(sha256(key + '/media/contracts/example.pdf' + expires))
+        $this->assertSame(
+            'https://cdn.example.com/media/contracts/example.pdf?token=AGsNcFPV1dhIKjijq-R5CI77-lwmB4swOibf0sFooaM&expires=1700000600',
+            $disk->temporaryUrl('contracts/example.pdf', new \DateTimeImmutable('@1700000600'))
+        );
+        $this->assertSame('https://cdn.example.com/media/contracts/example.pdf', $disk->url('contracts/example.pdf'));
+    }
+
+    public function test_it_signs_temporary_urls_without_a_root(): void
+    {
+        config(['filesystems.disks.bunny.pull_zone' => 'https://cdn.example.com']);
+
+        $disk = $this->app['filesystem']->disk('bunny');
+
+        $this->assertSame(
+            'https://cdn.example.com/contracts/example.pdf?token=w2DR7JyKTKdRMxqwM5TX13OV4FVy4np9P-h9DgIgHJM&expires=1700000600',
+            $disk->temporaryUrl('contracts/example.pdf', new \DateTimeImmutable('@1700000600'))
+        );
+        $this->assertSame('https://cdn.example.com/contracts/example.pdf', $disk->url('contracts/example.pdf'));
+    }
+
     private function adapterFromDisk(FilesystemAdapter $disk): BunnyStorageAdapter
     {
         $diskReflection = new \ReflectionClass($disk);
