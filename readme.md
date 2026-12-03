@@ -23,6 +23,7 @@ This package automatically register the service provider and the storage disk fo
     'api_key' => env('BUNNY_API_KEY'),
     'region' => env('BUNNY_REGION', \PlatformCommunity\Flysystem\BunnyCDN\BunnyCDNRegion::DEFAULT),
     'token_auth_key' => env('BUNNY_TOKEN_AUTH_KEY'), // optional if you want to generate temporaryUrls
+    'token_scheme' => env('BUNNY_TOKEN_SCHEME', 'legacy'), // optional, 'legacy' or 'hs256'
     'pull_zone' => env('BUNNY_PULL_ZONE', ''), // optional if you want to access the file publicly
     'root' => '', // optional, you could set a specific folder for upload like '/uploads'
     'upload_options' => [
@@ -51,6 +52,25 @@ Storage::disk('bunny')->put('index.html', '<html>Hello World</html>');
 
 return response(Storage::disk('bunny')->get('index.html'));
 ```
+
+## Temporary URLs
+
+Set `token_auth_key` and `pull_zone` to sign temporary URLs with Bunny's token authentication:
+
+```php
+Storage::disk('bunny')->temporaryUrl('videos/intro.mp4', now()->addHour());
+```
+
+URLs are signed with Bunny's original SHA256 scheme by default. Set `token_scheme` to `hs256` to use the newer [HS256 scheme](https://bunny.net/docs/cdn/security/token-authentication/advanced), which also lets you lock a URL to the client's IP or sign a whole directory:
+
+```php
+Storage::disk('bunny')->temporaryUrl('videos/intro.mp4', now()->addHour(), [
+    'userIp' => $request->ip(),   // optional - signed but not added to the URL
+    'tokenPath' => '/videos/',    // optional - the token works for every file under /videos/
+]);
+```
+
+Only use `userIp` when you know the client's real IP. Behind a load balancer or proxy, configure Laravel's trusted proxies, or every URL will be locked to the proxy's IP. Bunny also needs Token IP Validation enabled on the pull zone.
 
 ## Streaming Support
 
