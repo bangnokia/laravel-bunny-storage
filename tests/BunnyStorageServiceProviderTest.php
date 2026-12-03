@@ -141,6 +141,51 @@ class BunnyStorageServiceProviderTest extends TestCase
         $this->app['filesystem']->disk('bunny');
     }
 
+    public function test_it_signs_temporary_urls_with_the_legacy_scheme_by_default(): void
+    {
+        config(['filesystems.disks.bunny.pull_zone' => 'https://cdn.example.com']);
+
+        $url = $this->app['filesystem']->disk('bunny')
+            ->temporaryUrl('contracts/example.pdf', new \DateTimeImmutable('@1700000600'));
+
+        $this->assertStringStartsWith('https://cdn.example.com/contracts/example.pdf?token=', $url);
+        $this->assertStringNotContainsString('HS256-', $url);
+    }
+
+    public function test_it_signs_temporary_urls_with_hs256_when_configured(): void
+    {
+        if (! method_exists(BunnyCDNAdapter::class, 'setTokenAuthScheme')) {
+            $this->markTestSkipped('Needs a platformcommunity/flysystem-bunnycdn release with HS256 support.');
+        }
+
+        config([
+            'filesystems.disks.bunny.pull_zone' => 'https://cdn.example.com',
+            'filesystems.disks.bunny.token_auth_key' => 'test-key',
+            'filesystems.disks.bunny.token_scheme' => 'hs256',
+        ]);
+
+        $url = $this->app['filesystem']->disk('bunny')->temporaryUrl(
+            'derivatives/42/small-abc.jpg',
+            new \DateTimeImmutable('@1700000600'),
+            ['userIp' => '203.0.113.7', 'tokenPath' => '/derivatives/42/']
+        );
+
+        // Computed independently from Bunny's documented HS256 formula
+        $this->assertSame(
+            'https://cdn.example.com/derivatives/42/small-abc.jpg?token=HS256-1-TZ3b1CGDm_7z75d93-sg6q2j19H01wNiY1fmcrf6-ZQ&expires=1700000600&token_path=%2Fderivatives%2F42%2F',
+            $url
+        );
+    }
+
+    public function test_it_rejects_an_unknown_token_scheme(): void
+    {
+        config(['filesystems.disks.bunny.token_scheme' => 'sha512']);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->app['filesystem']->disk('bunny');
+    }
+
     private function adapterFromDisk(FilesystemAdapter $disk): BunnyStorageAdapter
     {
         $diskReflection = new \ReflectionClass($disk);

@@ -60,6 +60,18 @@ class BunnyStorageServiceProvider extends ServiceProvider
 
             $adapter->setTokenAuthKey($tokenAuthKey);
 
+            $tokenScheme = $config['token_scheme'] ?? 'legacy';
+
+            if ($tokenScheme !== 'legacy') {
+                if (! method_exists($adapter, 'setTokenAuthScheme')) {
+                    throw new InvalidArgumentException(
+                        'Bunny [token_scheme] needs a version of platformcommunity/flysystem-bunnycdn with HS256 support.'
+                    );
+                }
+
+                $adapter->setTokenAuthScheme($tokenScheme);
+            }
+
             if ($root) {
                 $pathPrefixedAdapter = new PathPrefixedAdapter($adapter, $root);
                 $filesystem = new Filesystem($pathPrefixedAdapter, $config);
