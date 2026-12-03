@@ -43,10 +43,6 @@ class BunnyStorageServiceProvider extends ServiceProvider
                 throw new InvalidArgumentException('Bunny [upload_options] configuration must be an array.');
             }
 
-            if ($pullZoneUrl && $root) {
-                $pullZoneUrl = rtrim($pullZoneUrl, '/').'/'.ltrim($root, '/');
-            }
-
             $adapter = new BunnyStorageAdapter(
                 new BunnyStorageClient(
                     $config['storage_zone'],
@@ -59,6 +55,7 @@ class BunnyStorageServiceProvider extends ServiceProvider
             );
 
             $adapter->setTokenAuthKey($tokenAuthKey);
+            $adapter->setPathPrefix($root);
 
             if ($root) {
                 $pathPrefixedAdapter = new PathPrefixedAdapter($adapter, $root);
